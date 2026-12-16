@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>英语语音情绪感知实验</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --card: #1e2228;
+    --border: #2f3540;
+    --text: #eef1f5;
+    --muted: #9aa5b4;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --ok: #22c55e;
+    --err: #ef4444;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    line-height: 1.65;
+  }
+  #app {
+    width: 100%;
+    max-width: 820px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 34px 38px;
+    box-shadow: 0 18px 48px rgba(0,0,0,0.45);
+  }
+  h1 { font-size: 24px; margin: 0 0 14px; font-weight: 600; }
+  h2 { font-size: 19px; margin: 0 0 12px; font-weight: 600; color: #dbeafe; }
+  p { margin: 0 0 14px; color: var(--text); font-size: 15px; }
+  .muted { color: var(--muted); font-size: 13.5px; }
+  .progress-wrap {
+    margin-bottom: 22px;
+  }
+  .progress-meta {
+    display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-bottom: 6px;
+  }
+  .progress-bar {
+    height: 6px; background: #282d36; border-radius: 99px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent); width: 0%; transition: width 0.25s ease;
+  }
+  .btn {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 26px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+    text-decoration: none;
+  }
+  .btn:hover { background: var(--accent-hover); }
+  .btn:disabled { background: #3b4252; color: #7e8a9c; cursor: not-allowed; }
+  .btn-secondary {
+    background: #2c333f; border: 1px solid #3f4857;
+  }
+  .btn-secondary:hover { background: #384152; }
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; align-items: center; }
+  .opt-list { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 6px; }
+  .opt-btn {
+    text-align: left;
+    background: #252a33;
+    border: 1px solid #384152;
+    color: var(--text);
+    border-radius: 9px;
+    padding: 12px 16px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .opt-btn:hover { border-color: #60a5fa; background: #2a3140; }
+  .opt-btn.selected {
+    background: #1d4ed8; border-color: #60a5fa; color: #fff;
+  }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 14.5px; margin-bottom: 5px; color: #e2e8f0; }
+  .field input, .field select {
+    width: 100%; max-width: 340px;
+    background: #14161a; color: var(--text);
+    border: 1px solid #3f4857; border-radius: 7px;
+    padding: 9px 12px; font-size: 15px;
+  }
+  .center { text-align: center; }
+  .fixation {
+    font-size: 72px; font-weight: 300; text-align: center; padding: 90px 0; user-select: none;
+  }
+  .word-box {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 46px; font-weight: 600; letter-spacing: 0.5px;
+    text-align: center; padding: 66px 0 40px; user-select: none;
+  }
+  .key-grid {
+    display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 26px;
+  }
+  .key-card {
+    background: #252a33; border: 1px solid #3f4857; border-radius: 10px;
+    padding: 14px 18px; min-width: 128px; text-align: center;
+    cursor: pointer; color: var(--text); font-size: 15px;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .key-card:hover { border-color: #60a5fa; background: #2c3445; }
+  .key-badge {
+    display: inline-block; background: #14161a; border: 1px solid #4b5563;
+    border-radius: 5px; padding: 1px 8px; font-size: 13px; margin-bottom: 6px; color: #93c5fd;
+  }
+  .fb-ok { color: var(--ok); font-size: 24px; font-weight: 600; text-align: center; padding: 70px 0; }
+  .fb-err { color: var(--err); font-size: 22px; font-weight: 600; text-align: center; padding: 70px 0; }
+  .blank { height: 220px; }
+  .status-box {
+    background: #171b21; border: 1px solid var(--border); border-radius: 9px;
+    padding: 14px 16px; margin-top: 14px; font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+// ===================== 上线配置区（只需改这里） =====================
+const CONFIG = {
+  // 1. Prolific 完成后的跳转链接（在 Prolific 创建 Study 后填入，例如: "https://app.prolific.com/submissions/complete?cc=XXXXXX"）
+  PROLIFIC_COMPLETION_URL: "",
+
+  // 2. 数据自动上传接口（可选：填入 OSF DataPipe / Google Apps Script / 自建后端的 POST URL）
+  //    留空时，实验结束界面会提供一键下载 3 个 CSV 文件的按钮（本地测试可直接用）
+  DATA_ENDPOINT_URL: "https://script.google.com/macros/s/AKfycbyOYGHj2hHiz8_0LjJyuRxD-Ax7E9vqItyfJg1erVchTQhVGDicjLY29qj6JEPvTj2gqA/exec",
+
+  // 3. 是否在 Phase 1 筛选未通过时直接终止实验
+  //    Prolific 线上正式收数建议设为 false（让被试完成并付费，后期在 SPSS/Python 中按 eligible_flag 剔除）
+  //    线下或校内预实验可设为 true
+  STRICT_SCREENING_EXIT: false,
+
+  // 4. 仅允许桌面端电脑（拦截手机和平板）
+  BLOCK_MOBILE: true,
+
+  // 5. 正式试次超时时间 (ms) 与间隔 (ms)
+  TRIAL_TIMEOUT_MS: 8000,
+  FIXATION_MS: 500,
+  ISI_MS: 1000,
+  LEXTALE_ISI_MS: 200,
+};
+// ===================================================================
+
+const FORMAL_TRIALS = [{"audio_file": "stimuli/formal/03-01-01-01-01-01-01.wav", "ravdess_id": "03-01-01-01-01-01-01.wav", "emotion": "Neutral", "emotion_zh": "中性", "arousal": "Baseline", "valence": "Neutral", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "5"}, {"audio_file": "stimuli/formal/03-01-01-01-01-01-02.wav", "ravdess_id": "03-01-01-01-01-01-02.wav", "emotion": "Neutral", "emotion_zh": "中性", "arousal": "Baseline", "valence": "Neutral", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "5"}, {"audio_file": "stimuli/formal/03-01-01-01-01-01-03.wav", "ravdess_id": "03-01-01-01-01-01-03.wav", "emotion": "Neutral", "emotion_zh": "中性", "arousal": "Baseline", "valence": "Neutral", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "5"}, {"audio_file": "stimuli/formal/03-01-01-01-01-01-04.wav", "ravdess_id": "03-01-01-01-01-01-04.wav", "emotion": "Neutral", "emotion_zh": "中性", "arousal": "Baseline", "valence": "Neutral", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "5"}, {"audio_file": "stimuli/formal/03-01-01-01-02-01-01.wav", "ravdess_id": "03-01-01-01-02-01-01.wav", "emotion": "Neutral", "emotion_zh": "中性", "arousal": "Baseline", "valence": "Neutral", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "5"}, {"audio_file": "stimuli/formal/03-01-01-01-02-01-02.wav", "ravdess_id": "03-01-01-01-02-01-02.wav", "emotion": "Neutral", "emotion_zh": "中性", "arousal": "Baseline", "valence": "Neutral", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "5"}, {"audio_file": "stimuli/formal/03-01-01-01-02-01-03.wav", "ravdess_id": "03-01-01-01-02-01-03.wav", "emotion": "Neutral", "emotion_zh": "中性", "arousal": "Baseline", "valence": "Neutral", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "5"}, {"audio_file": "stimuli/formal/03-01-01-01-02-01-04.wav", "ravdess_id": "03-01-01-01-02-01-04.wav", "emotion": "Neutral", "emotion_zh": "中性", "arousal": "Baseline", "valence": "Neutral", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "5"}, {"audio_file": "stimuli/formal/03-01-02-01-01-01-01.wav", "ravdess_id": "03-01-02-01-01-01-01.wav", "emotion": "Calmness", "emotion_zh": "平静", "arousal": "Low", "valence": "Positive", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "2"}, {"audio_file": "stimuli/formal/03-01-02-01-01-01-02.wav", "ravdess_id": "03-01-02-01-01-01-02.wav", "emotion": "Calmness", "emotion_zh": "平静", "arousal": "Low", "valence": "Positive", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "2"}, {"audio_file": "stimuli/formal/03-01-02-01-01-01-03.wav", "ravdess_id": "03-01-02-01-01-01-03.wav", "emotion": "Calmness", "emotion_zh": "平静", "arousal": "Low", "valence": "Positive", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "2"}, {"audio_file": "stimuli/formal/03-01-02-01-01-02-04.wav", "ravdess_id": "03-01-02-01-01-02-04.wav", "emotion": "Calmness", "emotion_zh": "平静", "arousal": "Low", "valence": "Positive", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "02", "correct_key": "2"}, {"audio_file": "stimuli/formal/03-01-02-01-02-01-01.wav", "ravdess_id": "03-01-02-01-02-01-01.wav", "emotion": "Calmness", "emotion_zh": "平静", "arousal": "Low", "valence": "Positive", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "2"}, {"audio_file": "stimuli/formal/03-01-02-01-02-01-02.wav", "ravdess_id": "03-01-02-01-02-01-02.wav", "emotion": "Calmness", "emotion_zh": "平静", "arousal": "Low", "valence": "Positive", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "2"}, {"audio_file": "stimuli/formal/03-01-02-01-02-01-03.wav", "ravdess_id": "03-01-02-01-02-01-03.wav", "emotion": "Calmness", "emotion_zh": "平静", "arousal": "Low", "valence": "Positive", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "2"}, {"audio_file": "stimuli/formal/03-01-02-01-02-02-04.wav", "ravdess_id": "03-01-02-01-02-02-04.wav", "emotion": "Calmness", "emotion_zh": "平静", "arousal": "Low", "valence": "Positive", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "02", "correct_key": "2"}, {"audio_file": "stimuli/formal/03-01-03-01-01-01-01.wav", "ravdess_id": "03-01-03-01-01-01-01.wav", "emotion": "Happiness", "emotion_zh": "快乐", "arousal": "High", "valence": "Positive", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "4"}, {"audio_file": "stimuli/formal/03-01-03-01-01-01-02.wav", "ravdess_id": "03-01-03-01-01-01-02.wav", "emotion": "Happiness", "emotion_zh": "快乐", "arousal": "High", "valence": "Positive", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "4"}, {"audio_file": "stimuli/formal/03-01-03-01-01-01-03.wav", "ravdess_id": "03-01-03-01-01-01-03.wav", "emotion": "Happiness", "emotion_zh": "快乐", "arousal": "High", "valence": "Positive", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "4"}, {"audio_file": "stimuli/formal/03-01-03-01-01-01-04.wav", "ravdess_id": "03-01-03-01-01-01-04.wav", "emotion": "Happiness", "emotion_zh": "快乐", "arousal": "High", "valence": "Positive", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "4"}, {"audio_file": "stimuli/formal/03-01-03-01-02-01-02.wav", "ravdess_id": "03-01-03-01-02-01-02.wav", "emotion": "Happiness", "emotion_zh": "快乐", "arousal": "High", "valence": "Positive", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "4"}, {"audio_file": "stimuli/formal/03-01-03-01-02-01-03.wav", "ravdess_id": "03-01-03-01-02-01-03.wav", "emotion": "Happiness", "emotion_zh": "快乐", "arousal": "High", "valence": "Positive", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "4"}, {"audio_file": "stimuli/formal/03-01-03-01-02-01-04.wav", "ravdess_id": "03-01-03-01-02-01-04.wav", "emotion": "Happiness", "emotion_zh": "快乐", "arousal": "High", "valence": "Positive", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "4"}, {"audio_file": "stimuli/formal/03-01-03-01-02-02-01.wav", "ravdess_id": "03-01-03-01-02-02-01.wav", "emotion": "Happiness", "emotion_zh": "快乐", "arousal": "High", "valence": "Positive", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "02", "correct_key": "4"}, {"audio_file": "stimuli/formal/03-01-04-01-01-01-01.wav", "ravdess_id": "03-01-04-01-01-01-01.wav", "emotion": "Sadness", "emotion_zh": "悲伤", "arousal": "Low", "valence": "Negative", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "1"}, {"audio_file": "stimuli/formal/03-01-04-01-01-01-02.wav", "ravdess_id": "03-01-04-01-01-01-02.wav", "emotion": "Sadness", "emotion_zh": "悲伤", "arousal": "Low", "valence": "Negative", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "1"}, {"audio_file": "stimuli/formal/03-01-04-01-01-01-03.wav", "ravdess_id": "03-01-04-01-01-01-03.wav", "emotion": "Sadness", "emotion_zh": "悲伤", "arousal": "Low", "valence": "Negative", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "1"}, {"audio_file": "stimuli/formal/03-01-04-01-01-01-04.wav", "ravdess_id": "03-01-04-01-01-01-04.wav", "emotion": "Sadness", "emotion_zh": "悲伤", "arousal": "Low", "valence": "Negative", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "1"}, {"audio_file": "stimuli/formal/03-01-04-01-02-01-01.wav", "ravdess_id": "03-01-04-01-02-01-01.wav", "emotion": "Sadness", "emotion_zh": "悲伤", "arousal": "Low", "valence": "Negative", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "1"}, {"audio_file": "stimuli/formal/03-01-04-01-02-01-02.wav", "ravdess_id": "03-01-04-01-02-01-02.wav", "emotion": "Sadness", "emotion_zh": "悲伤", "arousal": "Low", "valence": "Negative", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "1"}, {"audio_file": "stimuli/formal/03-01-04-01-02-01-03.wav", "ravdess_id": "03-01-04-01-02-01-03.wav", "emotion": "Sadness", "emotion_zh": "悲伤", "arousal": "Low", "valence": "Negative", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "1"}, {"audio_file": "stimuli/formal/03-01-04-01-02-01-04.wav", "ravdess_id": "03-01-04-01-02-01-04.wav", "emotion": "Sadness", "emotion_zh": "悲伤", "arousal": "Low", "valence": "Negative", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "1"}, {"audio_file": "stimuli/formal/03-01-05-01-01-01-01.wav", "ravdess_id": "03-01-05-01-01-01-01.wav", "emotion": "Angry", "emotion_zh": "愤怒", "arousal": "High", "valence": "Negative", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "3"}, {"audio_file": "stimuli/formal/03-01-05-01-01-01-02.wav", "ravdess_id": "03-01-05-01-01-01-02.wav", "emotion": "Angry", "emotion_zh": "愤怒", "arousal": "High", "valence": "Negative", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "3"}, {"audio_file": "stimuli/formal/03-01-05-01-01-01-03.wav", "ravdess_id": "03-01-05-01-01-01-03.wav", "emotion": "Angry", "emotion_zh": "愤怒", "arousal": "High", "valence": "Negative", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "3"}, {"audio_file": "stimuli/formal/03-01-05-01-01-01-04.wav", "ravdess_id": "03-01-05-01-01-01-04.wav", "emotion": "Angry", "emotion_zh": "愤怒", "arousal": "High", "valence": "Negative", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "3"}, {"audio_file": "stimuli/formal/03-01-05-01-02-01-01.wav", "ravdess_id": "03-01-05-01-02-01-01.wav", "emotion": "Angry", "emotion_zh": "愤怒", "arousal": "High", "valence": "Negative", "actor_id": "Actor_01", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "3"}, {"audio_file": "stimuli/formal/03-01-05-01-02-01-02.wav", "ravdess_id": "03-01-05-01-02-01-02.wav", "emotion": "Angry", "emotion_zh": "愤怒", "arousal": "High", "valence": "Negative", "actor_id": "Actor_02", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "3"}, {"audio_file": "stimuli/formal/03-01-05-01-02-01-03.wav", "ravdess_id": "03-01-05-01-02-01-03.wav", "emotion": "Angry", "emotion_zh": "愤怒", "arousal": "High", "valence": "Negative", "actor_id": "Actor_03", "speaker_gender": "Male", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "3"}, {"audio_file": "stimuli/formal/03-01-05-01-02-01-04.wav", "ravdess_id": "03-01-05-01-02-01-04.wav", "emotion": "Angry", "emotion_zh": "愤怒", "arousal": "High", "valence": "Negative", "actor_id": "Actor_04", "speaker_gender": "Female", "statement_id": "02", "statement_text": "Dogs are sitting by the door", "repetition": "01", "correct_key": "3"}];
+const PRACTICE_TRIALS = [{"audio_file": "stimuli/practice/03-01-01-01-01-01-05.wav", "ravdess_id": "03-01-01-01-01-01-05.wav", "emotion": "Neutral", "emotion_zh": "中性", "arousal": "Baseline", "valence": "Neutral", "actor_id": "Actor_05", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "5"}, {"audio_file": "stimuli/practice/03-01-02-01-01-01-05.wav", "ravdess_id": "03-01-02-01-01-01-05.wav", "emotion": "Calmness", "emotion_zh": "平静", "arousal": "Low", "valence": "Positive", "actor_id": "Actor_05", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "2"}, {"audio_file": "stimuli/practice/03-01-03-01-01-01-05.wav", "ravdess_id": "03-01-03-01-01-01-05.wav", "emotion": "Happiness", "emotion_zh": "快乐", "arousal": "High", "valence": "Positive", "actor_id": "Actor_05", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "4"}, {"audio_file": "stimuli/practice/03-01-04-01-01-01-05.wav", "ravdess_id": "03-01-04-01-01-01-05.wav", "emotion": "Sadness", "emotion_zh": "悲伤", "arousal": "Low", "valence": "Negative", "actor_id": "Actor_05", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "1"}, {"audio_file": "stimuli/practice/03-01-05-01-01-01-05.wav", "ravdess_id": "03-01-05-01-01-01-05.wav", "emotion": "Angry", "emotion_zh": "愤怒", "arousal": "High", "valence": "Negative", "actor_id": "Actor_05", "speaker_gender": "Male", "statement_id": "01", "statement_text": "Kids are talking by the door", "repetition": "01", "correct_key": "3"}];
+const ATTENTION_CHECK = {"audio_file": "stimuli/qc/quality_control.wav", "ravdess_id": "quality_control.wav", "emotion": "AttentionCheck", "emotion_zh": "注意检查", "arousal": "QC", "valence": "QC", "actor_id": "QC", "speaker_gender": "NA", "statement_id": "QC", "statement_text": "For quality control, please press key 1 for Sad on this trial", "repetition": "01", "correct_key": "1"};
+const LEXTALE_PRACTICE = [{"item_no": "0", "stimulus": "platery", "is_word": "0", "correct_key": "f"}, {"item_no": "0", "stimulus": "denial", "is_word": "1", "correct_key": "j"}, {"item_no": "0", "stimulus": "generic", "is_word": "1", "correct_key": "j"}];
+const LEXTALE_FORMAL = [{"item_no": "1", "stimulus": "mensible", "is_word": "0", "correct_key": "f"}, {"item_no": "2", "stimulus": "scornful", "is_word": "1", "correct_key": "j"}, {"item_no": "3", "stimulus": "stoutly", "is_word": "1", "correct_key": "j"}, {"item_no": "4", "stimulus": "ablaze", "is_word": "1", "correct_key": "j"}, {"item_no": "5", "stimulus": "kermshaw", "is_word": "0", "correct_key": "f"}, {"item_no": "6", "stimulus": "moonlit", "is_word": "1", "correct_key": "j"}, {"item_no": "7", "stimulus": "lofty", "is_word": "1", "correct_key": "j"}, {"item_no": "8", "stimulus": "hurricane", "is_word": "1", "correct_key": "j"}, {"item_no": "9", "stimulus": "flaw", "is_word": "1", "correct_key": "j"}, {"item_no": "10", "stimulus": "alberation", "is_word": "0", "correct_key": "f"}, {"item_no": "11", "stimulus": "unkempt", "is_word": "1", "correct_key": "j"}, {"item_no": "12", "stimulus": "breeding", "is_word": "1", "correct_key": "j"}, {"item_no": "13", "stimulus": "festivity", "is_word": "1", "correct_key": "j"}, {"item_no": "14", "stimulus": "screech", "is_word": "1", "correct_key": "j"}, {"item_no": "15", "stimulus": "savoury", "is_word": "1", "correct_key": "j"}, {"item_no": "16", "stimulus": "plaudate", "is_word": "0", "correct_key": "f"}, {"item_no": "17", "stimulus": "shin", "is_word": "1", "correct_key": "j"}, {"item_no": "18", "stimulus": "fluid", "is_word": "1", "correct_key": "j"}, {"item_no": "19", "stimulus": "spaunch", "is_word": "0", "correct_key": "f"}, {"item_no": "20", "stimulus": "allied", "is_word": "1", "correct_key": "j"}, {"item_no": "21", "stimulus": "slain", "is_word": "1", "correct_key": "j"}, {"item_no": "22", "stimulus": "recipient", "is_word": "1", "correct_key": "j"}, {"item_no": "23", "stimulus": "exprate", "is_word": "0", "correct_key": "f"}, {"item_no": "24", "stimulus": "eloquence", "is_word": "1", "correct_key": "j"}, {"item_no": "25", "stimulus": "cleanliness", "is_word": "1", "correct_key": "j"}, {"item_no": "26", "stimulus": "dispatch", "is_word": "1", "correct_key": "j"}, {"item_no": "27", "stimulus": "rebondicate", "is_word": "0", "correct_key": "f"}, {"item_no": "28", "stimulus": "ingenious", "is_word": "1", "correct_key": "j"}, {"item_no": "29", "stimulus": "bewitch", "is_word": "1", "correct_key": "j"}, {"item_no": "30", "stimulus": "skave", "is_word": "0", "correct_key": "f"}, {"item_no": "31", "stimulus": "plaintively", "is_word": "1", "correct_key": "j"}, {"item_no": "32", "stimulus": "kilp", "is_word": "0", "correct_key": "f"}, {"item_no": "33", "stimulus": "interfate", "is_word": "0", "correct_key": "f"}, {"item_no": "34", "stimulus": "hasty", "is_word": "1", "correct_key": "j"}, {"item_no": "35", "stimulus": "lengthy", "is_word": "1", "correct_key": "j"}, {"item_no": "36", "stimulus": "fray", "is_word": "1", "correct_key": "j"}, {"item_no": "37", "stimulus": "crumper", "is_word": "0", "correct_key": "f"}, {"item_no": "38", "stimulus": "upkeep", "is_word": "1", "correct_key": "j"}, {"item_no": "39", "stimulus": "majestic", "is_word": "1", "correct_key": "j"}, {"item_no": "40", "stimulus": "magrity", "is_word": "0", "correct_key": "f"}, {"item_no": "41", "stimulus": "nourishment", "is_word": "1", "correct_key": "j"}, {"item_no": "42", "stimulus": "abergy", "is_word": "0", "correct_key": "f"}, {"item_no": "43", "stimulus": "proom", "is_word": "0", "correct_key": "f"}, {"item_no": "44", "stimulus": "turmoil", "is_word": "1", "correct_key": "j"}, {"item_no": "45", "stimulus": "carbohydrate", "is_word": "1", "correct_key": "j"}, {"item_no": "46", "stimulus": "scholar", "is_word": "1", "correct_key": "j"}, {"item_no": "47", "stimulus": "turtle", "is_word": "1", "correct_key": "j"}, {"item_no": "48", "stimulus": "fellick", "is_word": "0", "correct_key": "f"}, {"item_no": "49", "stimulus": "destription", "is_word": "0", "correct_key": "f"}, {"item_no": "50", "stimulus": "cylinder", "is_word": "1", "correct_key": "j"}, {"item_no": "51", "stimulus": "censorship", "is_word": "1", "correct_key": "j"}, {"item_no": "52", "stimulus": "celestial", "is_word": "1", "correct_key": "j"}, {"item_no": "53", "stimulus": "rascal", "is_word": "1", "correct_key": "j"}, {"item_no": "54", "stimulus": "purrage", "is_word": "0", "correct_key": "f"}, {"item_no": "55", "stimulus": "pulsh", "is_word": "0", "correct_key": "f"}, {"item_no": "56", "stimulus": "muddy", "is_word": "1", "correct_key": "j"}, {"item_no": "57", "stimulus": "quirty", "is_word": "0", "correct_key": "f"}, {"item_no": "58", "stimulus": "pudour", "is_word": "0", "correct_key": "f"}, {"item_no": "59", "stimulus": "listless", "is_word": "1", "correct_key": "j"}, {"item_no": "60", "stimulus": "wrought", "is_word": "1", "correct_key": "j"}];
+
+
+const GAD7_ITEMS = [
+  "1. 感觉紧张、焦虑或急切",
+  "2. 不能够停止或控制担忧",
+  "3. 对各种各样的事情担忧过多",
+  "4. 很难放松下来",
+  "5. 由于不安而无法静坐",
+  "6. 变得容易烦恼或急躁",
+  "7. 感到害怕，就像有什么可怕的事要发生",
+];
+const PHQ9_ITEMS = [
+  "1. 做事时提不起劲或没有兴趣",
+  "2. 感到心情低落、沮丧或绝望",
+  "3. 入睡困难、睡不安稳或睡眠过多",
+  "4. 感觉疲倦或没有活力",
+  "5. 食欲不振或吃太多",
+  "6. 觉得自己很糟，或觉得自己很失败，或让自己或家人失望",
+  "7. 对事物专注有困难，例如阅读报纸或看电视时",
+  "8. 行动或说话速度慢到别人已经察觉？或正好相反——烦躁或坐立不安",
+  "9. 有不如死掉或用某种方式伤害自己的念头",
+];
+const LIKERT_0_3 = [
+  "完全不会 (Not at all)",
+  "好几天 (Several days)",
+  "一半以上的天数 (More than half the days)",
+  "几乎每天 (Nearly every day)",
+];
+const DEPTH_QUESTIONS = [
+  { q: "D1. 您在以英语为官方/主导语言的国家或地区累计居住的时长为：",
+     opts: ["从未去过", "少于 3 个月", "3 至 12 个月", "1 至 2 年", "2 年以上"] },
+  { q: "D2. 过去两年或旅居海外期间，您与英语母语者进行“非课堂、每次持续 15 分钟以上”面对面实质交谈的频率为：",
+     opts: ["从不", "少于每月 1 次", "每月 1–3 次", "每周 1–3 次", "几乎每天"] },
+  { q: "D3. 过去两年中，您主动接触原版英语视听媒介（原声影视剧、播客、英文社媒互动）的频率为：",
+     opts: ["从不或极少", "每月 1–2 次", "每周 1–2 次", "每周 3–5 次", "几乎每天且日均超过 1 小时"] },
+  { q: "D4. 您与英语母语者建立的“亲密人际关系”（保持日常私下情感交流的密友、伴侣或室友）数量为：",
+     opts: ["0 人", "1–2 人", "3–4 人", "5–6 人", "7 人及以上"] },
+  { q: "D5. 您对英语文化中“情感表达规则与语用规范”的理解程度如何？",
+     opts: ["完全不了解", "略微了解", "中等了解", "比较了解", "非常深入了解"] },
+  { q: "D6. 在跨文化接触中，您在心理与日常行为习惯上融入英语文化环境的程度如何？",
+     opts: ["完全未融入", "略微融入", "中等程度融入", "比较融入", "深度融入"] },
+];
+
+const app = document.getElementById("app");
+const urlParams = new URLSearchParams(window.location.search);
+const timestamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
+
+const state = {
+  participant_id: urlParams.get("PROLIFIC_PID") || urlParams.get("participant") || ("sub_" + timestamp),
+  prolific_pid: urlParams.get("PROLIFIC_PID") || "",
+  study_id: urlParams.get("STUDY_ID") || "",
+  session_id: urlParams.get("SESSION_ID") || "",
+  age: null,
+  gender_code: null,
+  ethnicity: "",
+  handedness: "",
+  cet4: "",
+  health_pass: 1,
+  gad7_scores: [],
+  gad7_total: 0,
+  phq9_scores: [],
+  phq9_total: 0,
+  eligible_flag: 1,
+  ineligible_reasons: [],
+  lextale_logs: [],
+  lextale_score: 0,
+  depth_scores: [],
+  breadth_scores: [],
+  depth_mean: 0,
+  breadth_mean: 0,
+  trial_logs: [],
+  attention_check_pass: 0,
+  audio_cache: {},
+};
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function wait(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+function progressHtml(label, pct) {
+  return `<div class="progress-wrap">
+    <div class="progress-meta"><span>${label}</span><span>${Math.round(pct)}%</span></div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+  </div>`;
+}
+
+function showScreen(html) {
+  app.innerHTML = html;
+}
+
+function waitButton(btnId) {
+  return new Promise(resolve => {
+    document.getElementById(btnId).addEventListener("click", () => resolve(), { once: true });
+  });
+}
+
+function askChoice(phaseLabel, pct, prompt, options, allowMulti = false) {
+  return new Promise(resolve => {
+    const selected = new Set();
+    showScreen(`
+      ${progressHtml(phaseLabel, pct)}
+      <h2>${escapeHtml(prompt)}</h2>
+      <div class="opt-list" id="opt-list">
+        ${options.map((o, i) => `<button type="button" class="opt-btn" data-idx="${i}">${escapeHtml(o)}</button>`).join("")}
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn" id="next-btn" disabled>确认 / 下一题</button>
+      </div>
+    `);
+    const btns = Array.from(document.querySelectorAll(".opt-btn"));
+    const nextBtn = document.getElementById("next-btn");
+    btns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.idx);
+        if (allowMulti) {
+          if (selected.has(idx)) { selected.delete(idx); btn.classList.remove("selected"); }
+          else { selected.add(idx); btn.classList.add("selected"); }
+        } else {
+          selected.clear();
+          btns.forEach(b => b.classList.remove("selected"));
+          selected.add(idx);
+          btn.classList.add("selected");
+        }
+        nextBtn.disabled = selected.size === 0;
+      });
+    });
+    nextBtn.addEventListener("click", () => {
+      resolve(Array.from(selected).sort((a,b) => a - b));
+    });
+  });
+}
+
+async function preloadAllAudio() {
+  const urls = new Set([
+    "stimuli/qc/audio_check.wav",
+    ATTENTION_CHECK.audio_file,
+    ...PRACTICE_TRIALS.map(r => r.audio_file),
+    ...FORMAL_TRIALS.map(r => r.audio_file),
+  ]);
+  const list = Array.from(urls);
+  let done = 0;
+  showScreen(`
+    ${progressHtml("正在预加载实验音频", 0)}
+    <p class="center muted">为保证毫秒级反应时精度，正在缓存 47 段语音材料，请稍候…</p>
+    <p class="center" id="load-txt">0 / ${list.length}</p>
+  `);
+  await Promise.all(list.map(url => new Promise(resolve => {
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.src = url;
+    const finish = () => {
+      state.audio_cache[url] = audio;
+      done++;
+      const pct = (done / list.length) * 100;
+      const fill = document.querySelector(".progress-fill");
+      const txt = document.getElementById("load-txt");
+      if (fill) fill.style.width = pct + "%";
+      if (txt) txt.textContent = `${done} / ${list.length}`;
+      resolve();
+    };
+    audio.addEventListener("canplaythrough", finish, { once: true });
+    audio.addEventListener("error", finish, { once: true });
+    setTimeout(finish, 12000);
+    audio.load();
+  })));
+}
+
+function playClip(url) {
+  const base = state.audio_cache[url];
+  const audio = base ? base.cloneNode() : new Audio(url);
+  audio.currentTime = 0;
+  audio.play().catch(() => {});
+  return audio;
+}
+
+function toCsv(rows) {
+  if (!rows || !rows.length) return "";
+  const headers = Object.keys(rows[0]);
+  const esc = v => {
+    const s = (v === null || v === undefined) ? "" : String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return "\uFEFF" + [headers.join(","), ...rows.map(r => headers.map(h => esc(r[h])).join(","))].join("\n");
+}
+
+function downloadText(filename, text) {
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+async function terminateEarly(reason) {
+  showScreen(`
+    <h1>感谢您的参与</h1>
+    <p>由于您暂不符合本次研究的纳入条件（${escapeHtml(reason)}），实验已提前结束。</p>
+    <p class="muted">您现在可以直接关闭此页面。</p>
+  `);
+  throw new Error("EARLY_EXIT");
+}
+
+async function runLexTaleTrial(stimulus, showHintText) {
+  return new Promise(resolve => {
+    showScreen(`
+      <div class="word-box">${escapeHtml(stimulus)}</div>
+      <div class="key-grid">
+        <button type="button" class="key-card" data-k="f"><span class="key-badge">F</span><br>不是单词 (No)</button>
+        <button type="button" class="key-card" data-k="j"><span class="key-badge">J</span><br>是真实单词 (Yes)</button>
+      </div>
+      <p class="center muted" style="margin-top:18px;">${escapeHtml(showHintText)}</p>
+    `);
+    const t0 = performance.now();
+    let done = false;
+    const finish = k => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("keydown", onKey);
+      resolve({ key: k, rt_ms: Number((performance.now() - t0).toFixed(2)) });
+    };
+    const onKey = e => {
+      const k = e.key.toLowerCase();
+      if (k === "f" || k === "j") finish(k);
+    };
+    window.addEventListener("keydown", onKey);
+    document.querySelectorAll(".key-card").forEach(btn => {
+      btn.addEventListener("click", () => finish(btn.dataset.k));
+    });
+  });
+}
+
+async function runProsodyTrial(row, phaseLabel, pct, showFeedback) {
+  showScreen(`${progressHtml(phaseLabel, pct)}<div class="fixation">+</div>`);
+  await wait(CONFIG.FIXATION_MS);
+
+  const audio = playClip(row.audio_file);
+  const res = await new Promise(resolve => {
+    showScreen(`
+      ${progressHtml(phaseLabel, pct)}
+      <p class="center muted" style="margin-top:24px;">请忽略句意，仅根据说话者的<strong>语调/情绪</strong>按下对应数字键（或点击选项）：</p>
+      <div class="key-grid" style="margin-top:34px;">
+        <button type="button" class="key-card" data-k="1"><span class="key-badge">1</span><br>悲伤 Sad</button>
+        <button type="button" class="key-card" data-k="2"><span class="key-badge">2</span><br>平静 Calm</button>
+        <button type="button" class="key-card" data-k="3"><span class="key-badge">3</span><br>愤怒 Angry</button>
+        <button type="button" class="key-card" data-k="4"><span class="key-badge">4</span><br>快乐 Happy</button>
+        <button type="button" class="key-card" data-k="5"><span class="key-badge">5</span><br>中性 Neutral</button>
+      </div>
+    `);
+    const t0 = performance.now();
+    let done = false;
+    const timer = setTimeout(() => finish("TIMEOUT", CONFIG.TRIAL_TIMEOUT_MS), CONFIG.TRIAL_TIMEOUT_MS);
+    const finish = (k, rtOverride) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+      try { audio.pause(); audio.currentTime = 0; } catch (_) {}
+      const rt = rtOverride !== undefined ? rtOverride : Number((performance.now() - t0).toFixed(2));
+      resolve({ key: k, rt_ms: rt });
+    };
+    const onKey = e => {
+      if (["1","2","3","4","5"].includes(e.key)) finish(e.key);
+    };
+    window.addEventListener("keydown", onKey);
+    document.querySelectorAll(".key-card").forEach(btn => {
+      btn.addEventListener("click", () => finish(btn.dataset.k));
+    });
+  });
+
+  const acc = res.key === String(row.correct_key) ? 1 : 0;
+  if (showFeedback) {
+    if (acc === 1) {
+      showScreen(`${progressHtml(phaseLabel, pct)}<div class="fb-ok">回答正确！</div>`);
+    } else {
+      const txt = res.key === "TIMEOUT"
+        ? `作答超时，正确答案为 [${row.correct_key}] ${row.emotion_zh}`
+        : `回答错误，正确答案为 [${row.correct_key}] ${row.emotion_zh}`;
+      showScreen(`${progressHtml(phaseLabel, pct)}<div class="fb-err">${txt}</div>`);
+    }
+    await wait(1000);
+  }
+  showScreen(`${progressHtml(phaseLabel, pct)}<div class="blank"></div>`);
+  await wait(CONFIG.ISI_MS);
+  return { key_pressed: res.key, acc, rt_ms: res.rt_ms };
+}
+
+async function main() {
+  // 设备拦截
+  if (CONFIG.BLOCK_MOBILE && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+    showScreen(`
+      <h1>请使用电脑浏览器打开</h1>
+      <p>为保证音频播放质量与按键反应时精度，本实验仅支持桌面电脑或笔记本电脑，不支持手机或平板。</p>
+    `);
+    return;
+  }
+
+  // Phase 1: 知情同意
+  showScreen(`
+    <h1>英语语音情绪感知实验</h1>
+    <p>欢迎参加本次学术研究！实验全程约 <strong>18–20 分钟</strong>，包含简短问卷、英语词汇测试以及英语语音情绪识别任务。</p>
+    <p>您的数据仅用于学术研究并严格匿名保存，您可以随时关闭页面退出。</p>
+    <p class="muted">开始前请确保：正在使用电脑/笔记本、处于安静室内环境，并已全程佩戴耳机。</p>
+    ${state.prolific_pid ? `<p class="muted">已自动识别 Prolific ID：<code>${escapeHtml(state.prolific_pid)}</code></p>` : `<div class="field"><label>被试编号（本地测试可自定义，Prolific 会自动填充）</label><input id="pid-input" value="${escapeHtml(state.participant_id)}" /></div>`}
+    <div class="btn-row"><button class="btn" id="consent-btn">我已阅读并同意参加实验</button></div>
+  `);
+  await waitButton("consent-btn");
+  const pidEl = document.getElementById("pid-input");
+  if (pidEl && pidEl.value.trim()) state.participant_id = pidEl.value.trim();
+
+  // 预加载音频（紧接用户首次点击，兼容浏览器音频策略）
+  await preloadAllAudio();
+
+  // 基本信息
+  await new Promise(resolve => {
+    showScreen(`
+      ${progressHtml("Phase 1 / 4：基本信息", 5)}
+      <h2>基本信息调查</h2>
+      <div class="field"><label>年龄（岁）</label><input type="number" id="f-age" min="15" max="60" value="20" /></div>
+      <div class="field"><label>生理性别</label><select id="f-gender"><option value="0">女 (Female)</option><option value="1">男 (Male)</option></select></div>
+      <div class="field"><label>民族</label><select id="f-eth"><option value="Han">汉族 (Han)</option><option value="Other">其他 (Other)</option></select></div>
+      <div class="field"><label>利手情况</label><select id="f-hand"><option value="Right">右利手 (Right-handed)</option><option value="Other">左利手 / 双利手</option></select></div>
+      <div class="field"><label>是否已通过大学英语四级 (CET-4 ≥ 425) 或同等水平</label><select id="f-cet4"><option value="Yes">是 (Yes)</option><option value="No">否 (No)</option></select></div>
+      <div class="btn-row"><button class="btn" id="demo-next">下一步</button></div>
+    `);
+    document.getElementById("demo-next").addEventListener("click", () => {
+      state.age = Number(document.getElementById("f-age").value);
+      state.gender_code = Number(document.getElementById("f-gender").value);
+      state.ethnicity = document.getElementById("f-eth").value;
+      state.handedness = document.getElementById("f-hand").value;
+      state.cet4 = document.getElementById("f-cet4").value;
+      resolve();
+    });
+  });
+
+  if (!(state.age >= 18 && state.age <= 26)) state.ineligible_reasons.push("age");
+  if (state.ethnicity !== "Han") state.ineligible_reasons.push("ethnicity");
+  if (state.handedness !== "Right") state.ineligible_reasons.push("handedness");
+  if (state.cet4 !== "Yes") state.ineligible_reasons.push("cet4");
+
+  const healthSel = await askChoice(
+    "Phase 1 / 4：健康与行为史筛查", 10,
+    "健康与行为史筛查（可多选）：您是否有以下情况？",
+    ["听力障碍或听觉疾病史", "神经系统或精神心理疾病史", "烟草、酒精、毒品或赌博成瘾史", "以上均无 (None of the above)"],
+    true
+  );
+  state.health_pass = (healthSel.length === 1 && healthSel[0] === 3) ? 1 : 0;
+  if (!state.health_pass) state.ineligible_reasons.push("health");
+
+  if (CONFIG.STRICT_SCREENING_EXIT && state.ineligible_reasons.length > 0) {
+    await terminateEarly("基本信息或健康筛查未符合纳入标准");
+  }
+
+  // GAD-7
+  for (let i = 0; i < GAD7_ITEMS.length; i++) {
+    const idx = (await askChoice("Phase 1 / 4：GAD-7 量表", 12 + i * 2,
+      `【GAD-7】过去两周内，您有多少时间受到以下困扰？\n${GAD7_ITEMS[i]}`, LIKERT_0_3))[0];
+    state.gad7_scores.push(idx);
+  }
+  state.gad7_total = state.gad7_scores.reduce((a,b) => a + b, 0);
+
+  // PHQ-9
+  for (let i = 0; i < PHQ9_ITEMS.length; i++) {
+    const idx = (await askChoice("Phase 1 / 4：PHQ-9 量表", 26 + i * 1.5,
+      `【PHQ-9】过去两周内，您有多少时间受到以下困扰？\n${PHQ9_ITEMS[i]}`, LIKERT_0_3))[0];
+    state.phq9_scores.push(idx);
+  }
+  state.phq9_total = state.phq9_scores.reduce((a,b) => a + b, 0);
+
+  if (state.gad7_total >= 10) state.ineligible_reasons.push("gad7>=10");
+  if (state.phq9_total >= 10) state.ineligible_reasons.push("phq9>=10");
+  state.eligible_flag = state.ineligible_reasons.length === 0 ? 1 : 0;
+
+  if (CONFIG.STRICT_SCREENING_EXIT && (state.gad7_total >= 10 || state.phq9_total >= 10)) {
+    await terminateEarly("心理健康筛查未达到基线要求");
+  }
+
+  // Phase 2: LexTALE
+  showScreen(`
+    ${progressHtml("Phase 2 / 4：英语词汇判断 (LexTALE)", 40)}
+    <h2>英语词汇判断任务 (LexTALE)</h2>
+    <p>屏幕上将依次出现 63 个英文字符串（前 3 个为练习词，后 60 个为正式测试）。</p>
+    <p>请判断它是否是真实存在的英语单词：按 <strong>J</strong> 键（或点击右侧）表示“是”，按 <strong>F</strong> 键（或点击左侧）表示“不是”。如果不确定，请选择“不是”。</p>
+    <div class="btn-row"><button class="btn" id="lex-prac-btn">开始 3 题练习</button></div>
+  `);
+  await waitButton("lex-prac-btn");
+  for (const r of LEXTALE_PRACTICE) {
+    await runLexTaleTrial(r.stimulus, "练习试次（不计分）");
+    showScreen(`<div class="blank"></div>`);
+    await wait(CONFIG.LEXTALE_ISI_MS);
+  }
+
+  showScreen(`
+    ${progressHtml("Phase 2 / 4：英语词汇判断 (LexTALE)", 42)}
+    <h2>练习结束，进入正式词汇判断</h2>
+    <p>接下来共有 60 个英文字符串，不限时间，请按第一反应作答（不查词典）。</p>
+    <div class="btn-row"><button class="btn" id="lex-go-btn">开始正式词汇测试</button></div>
+  `);
+  await waitButton("lex-go-btn");
+
+  const lexWordTotal = LEXTALE_FORMAL.filter(r => Number(r.is_word) === 1).length;
+  const lexNonwordTotal = LEXTALE_FORMAL.filter(r => Number(r.is_word) === 0).length;
+  let lexWordCorrect = 0, lexNonwordCorrect = 0;
+
+  for (let i = 0; i < LEXTALE_FORMAL.length; i++) {
+    const row = LEXTALE_FORMAL[i];
+    const res = await runLexTaleTrial(row.stimulus, `正式进度：${i + 1} / ${LEXTALE_FORMAL.length}`);
+    const acc = res.key === row.correct_key ? 1 : 0;
+    if (Number(row.is_word) === 1) lexWordCorrect += acc;
+    else lexNonwordCorrect += acc;
+    state.lextale_logs.push({
+      participant_id: state.participant_id,
+      prolific_pid: state.prolific_pid,
+      trial_index: i + 1,
+      item_no: row.item_no,
+      stimulus: row.stimulus,
+      is_word: row.is_word,
+      correct_key: row.correct_key,
+      key_pressed: res.key,
+      acc,
+      rt_ms: res.rt_ms,
+    });
+    showScreen(`<div class="blank"></div>`);
+    await wait(CONFIG.LEXTALE_ISI_MS);
+  }
+  state.lextale_score = Number((((lexWordCorrect / lexWordTotal * 100) + (lexNonwordCorrect / lexNonwordTotal * 100)) / 2).toFixed(2));
+
+  // Cross-cultural scale
+  for (let i = 0; i < DEPTH_QUESTIONS.length; i++) {
+    const idx = (await askChoice("Phase 2 / 4：跨文化经历量表", 52 + i * 2, DEPTH_QUESTIONS[i].q, DEPTH_QUESTIONS[i].opts))[0];
+    state.depth_scores.push(idx + 1);
+  }
+  const b1 = (await askChoice("Phase 2 / 4：跨文化经历量表", 65,
+    "B1. 您曾到访或居住过的以英语为官方/主导语言的不同国家或地区数量为：",
+    ["0 个", "1 个", "2 个", "3 个", "4 个及以上"]))[0] + 1;
+
+  const b2Sel = await askChoice("Phase 2 / 4：跨文化经历量表", 67,
+    "B2. 跨文化活动类型多样性（可多选，若均未参加请仅选最后一项）：",
+    ["海外留学 / 交换", "海外实习 / 工作", "国际学术会议", "跨文化志愿服务", "与外籍人士合租 / 同住", "一周以上的海外旅行", "国内跨文化外语社交社团", "以上均未参加"],
+    true
+  );
+  const b2Count = b2Sel.includes(7) ? 0 : b2Sel.length;
+  const b2 = b2Count === 0 ? 1 : b2Count === 1 ? 2 : b2Count === 2 ? 3 : b2Count <= 4 ? 4 : 5;
+
+  const b3 = (await askChoice("Phase 2 / 4：跨文化经历量表", 69,
+    "B3. 您在日常生活中经常接触或听到的不同英语口音变体（如北美、英国、澳洲、印度、新加坡等）种类数为：",
+    ["仅 1 种", "2 种", "3 种", "4 种", "5 种及以上"]))[0] + 1;
+
+  const b4 = (await askChoice("Phase 2 / 4：跨文化经历量表", 71,
+    "B4. 您的外籍朋友或熟人分布在多少个不同的英语国家或地区？",
+    ["0 个", "1 个", "2 个", "3 个", "4 个及以上"]))[0] + 1;
+
+  state.breadth_scores = [b1, b2, b3, b4];
+  state.depth_mean = Number((state.depth_scores.reduce((a,b)=>a+b,0) / 6).toFixed(3));
+  state.breadth_mean = Number((state.breadth_scores.reduce((a,b)=>a+b,0) / 4).toFixed(3));
+
+  // Phase 3: Audio Check & Practice
+  showScreen(`
+    ${progressHtml("Phase 3 / 4：耳机音量校准", 73)}
+    <h2>耳机与音量校准</h2>
+    <p>请佩戴好耳机并调至舒适音量，点击下方按钮试听测试音。</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary" id="play-check">播放测试提示音</button>
+      <button type="button" class="btn" id="check-ok">我已清晰听到，继续</button>
+    </div>
+  `);
+  document.getElementById("play-check").addEventListener("click", () => playClip("stimuli/qc/audio_check.wav"));
+  await waitButton("check-ok");
+
+  showScreen(`
+    ${progressHtml("Phase 3 / 4：实验指导语", 75)}
+    <h2>英语语音情绪感知任务</h2>
+    <p>接下来您将听到一系列简短的英语句子。所有句子的字面意思完全相同且为中性，但说话者会使用不同的情绪语调将其读出。</p>
+    <p>1. 每个试次开始时屏幕出现注视点 <strong>+</strong>（0.5 秒），随后自动播放语音（<strong>仅播放 1 次</strong>）。<br>
+       2. 请忽略字面内容，完全根据语调判断情绪并尽快按数字键作答：<br>
+       <strong>[1] 悲伤 (Sad)</strong>　<strong>[2] 平静 (Calm)</strong>　<strong>[3] 愤怒 (Angry)</strong>　<strong>[4] 快乐 (Happy)</strong>　<strong>[5] 中性 (Neutral)</strong><br>
+       3. 先进行 5 个练习试次（带对错反馈），随后进入 40 个正式试次（无反馈，中间可休息）。</p>
+    <div class="btn-row"><button class="btn" id="prac-go">开始练习</button></div>
+  `);
+  await waitButton("prac-go");
+
+  const prac = shuffle(PRACTICE_TRIALS);
+  for (let i = 0; i < prac.length; i++) {
+    await runProsodyTrial(prac[i], `Phase 3 / 4：练习 (${i + 1}/5)`, 76 + i, true);
+  }
+
+  // Phase 4: Formal task (Block 1 + QC + Break + Block 2)
+  showScreen(`
+    ${progressHtml("Phase 4 / 4：正式实验", 82)}
+    <h2>练习结束，进入正式实验</h2>
+    <p>正式实验共 40 个语音试次（中间设有休息环节），<strong>不再提供对错反馈</strong>。请在确保准确的前提下尽可能快速作答。</p>
+    <div class="btn-row"><button class="btn" id="formal-go">开始正式实验</button></div>
+  `);
+  await waitButton("formal-go");
+
+  const formalShuf = shuffle(FORMAL_TRIALS);
+  const block1 = formalShuf.slice(0, 20);
+  const insertPos = 5 + Math.floor(Math.random() * 14);
+  const block1WithQC = [...block1.slice(0, insertPos), ATTENTION_CHECK, ...block1.slice(insertPos)];
+  const block2 = formalShuf.slice(20);
+
+  let trialCounter = 0;
+  for (const [blockNum, rows] of [[1, block1WithQC], [2, block2]]) {
+    for (const row of rows) {
+      trialCounter++;
+      const pct = 82 + (trialCounter / 41) * 16;
+      const res = await runProsodyTrial(row, `Phase 4 / 4：Block ${blockNum} (${trialCounter}/41)`, pct, false);
+      if (row.emotion === "AttentionCheck") state.attention_check_pass = res.acc;
+      state.trial_logs.push({
+        participant_id: state.participant_id,
+        prolific_pid: state.prolific_pid,
+        block: blockNum,
+        trial_index: trialCounter,
+        ...row,
+        key_pressed: res.key_pressed,
+        acc: res.acc,
+        rt_ms: res.rt_ms,
+      });
+    }
+    if (blockNum === 1) {
+      showScreen(`
+        ${progressHtml("Phase 4 / 4：中场休息", 90)}
+        <h2>第一部分已完成！</h2>
+        <p>您可以稍作休息，准备好后点击下方按钮继续第二部分。</p>
+        <div class="btn-row"><button class="btn" id="resume-btn">继续第二部分</button></div>
+      `);
+      await waitButton("resume-btn");
+    }
+  }
+
+  const summaryRow = {
+    participant_id: state.participant_id,
+    prolific_pid: state.prolific_pid,
+    study_id: state.study_id,
+    session_id: state.session_id,
+    age: state.age,
+    gender_code: state.gender_code,
+    ethnicity: state.ethnicity,
+    handedness: state.handedness,
+    cet4: state.cet4,
+    health_pass: state.health_pass,
+    gad7_total: state.gad7_total,
+    phq9_total: state.phq9_total,
+    eligible_flag: state.eligible_flag,
+    ineligible_reasons: state.ineligible_reasons.join(";"),
+    lextale_score: state.lextale_score,
+    depth_D1: state.depth_scores[0], depth_D2: state.depth_scores[1], depth_D3: state.depth_scores[2],
+    depth_D4: state.depth_scores[3], depth_D5: state.depth_scores[4], depth_D6: state.depth_scores[5],
+    depth_mean: state.depth_mean,
+    breadth_B1: state.breadth_scores[0], breadth_B2: state.breadth_scores[1],
+    breadth_B3: state.breadth_scores[2], breadth_B4: state.breadth_scores[3],
+    breadth_mean: state.breadth_mean,
+    attention_check_pass: state.attention_check_pass,
+  };
+
+  const summaryCsv = toCsv([summaryRow]);
+  const trialsCsv = toCsv(state.trial_logs);
+  const lextaleCsv = toCsv(state.lextale_logs);
+
+  let uploadStatus = "";
+  if (CONFIG.DATA_ENDPOINT_URL) {
+    showScreen(`${progressHtml("正在上传数据", 99)}<p class="center">正在提交您的数据，请勿关闭页面…</p>`);
+    try {
+      const resp = await fetch(CONFIG.DATA_ENDPOINT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          participant_id: state.participant_id,
+          timestamp,
+          summary: summaryRow,
+          trials: state.trial_logs,
+          lextale: state.lextale_logs,
+        }),
+      });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      uploadStatus = `<div class="status-box" style="border-color:#22c55e;">数据已成功上传至研究服务器。</div>`;
+    } catch (err) {
+      uploadStatus = `<div class="status-box" style="border-color:#f59e0b;">自动上传失败（${escapeHtml(err.message)}），请点击下方按钮手动下载数据文件并提交给研究者。</div>`;
+    }
+  } else {
+    uploadStatus = `<div class="status-box">当前为本地/测试模式（未配置 <code>DATA_ENDPOINT_URL</code>），请点击下方按钮保存 3 份 CSV 数据文件。</div>`;
+  }
+
+  const prolificBtn = CONFIG.PROLIFIC_COMPLETION_URL
+    ? `<a class="btn" href="${CONFIG.PROLIFIC_COMPLETION_URL}">返回 Prolific 完成确认</a>`
+    : "";
+
+  showScreen(`
+    ${progressHtml("实验完成", 100)}
+    <h1>实验全部完成，非常感谢您的参与！</h1>
+    ${uploadStatus}
+    <div class="btn-row">
+      ${prolificBtn}
+      <button type="button" class="btn btn-secondary" id="dl-sum">下载 summary.csv</button>
+      <button type="button" class="btn btn-secondary" id="dl-tri">下载 trials.csv</button>
+      <button type="button" class="btn btn-secondary" id="dl-lex">下载 lextale.csv</button>
+    </div>
+  `);
+
+  document.getElementById("dl-sum").addEventListener("click", () => downloadText(`${state.participant_id}_${timestamp}_summary.csv`, summaryCsv));
+  document.getElementById("dl-tri").addEventListener("click", () => downloadText(`${state.participant_id}_${timestamp}_trials.csv`, trialsCsv));
+  document.getElementById("dl-lex").addEventListener("click", () => downloadText(`${state.participant_id}_${timestamp}_lextale.csv`, lextaleCsv));
+}
+
+main().catch(err => {
+  if (err && err.message !== "EARLY_EXIT") {
+    console.error(err);
+    showScreen(`<h1>运行出错</h1><p class="muted">${escapeHtml(err.message || err)}</p>`);
+  }
+});
+</script>
+</body>
+</html>
